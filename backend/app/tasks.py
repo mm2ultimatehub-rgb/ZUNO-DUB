@@ -1,4 +1,5 @@
 import logging
+import os
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
@@ -285,6 +286,7 @@ def dub_project(project_id: str) -> None:
                 "XTTS-v2 requires explicit acceptance of the Coqui Public Model License. "
                 "Read https://coqui.ai/cpml and set COQUI_TOS_AGREED=1 in .env only after you accept its terms."
             )
+        os.environ["COQUI_TOS_AGREED"] = "1"
 
         try:
             import torch
