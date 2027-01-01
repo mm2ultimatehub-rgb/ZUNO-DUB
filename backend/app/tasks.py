@@ -307,10 +307,8 @@ def dub_project(project_id: str) -> None:
             )
 
         _set_project(project_id, stage="Loading Turkish voice model", progress=20)
-        synthesizer = TTS(
-            settings.xtts_model_name,
-            gpu=torch.cuda.is_available(),
-        )
+        tts_device = "cuda" if torch.cuda.is_available() else "cpu"
+        synthesizer = TTS(settings.xtts_model_name).to(tts_device)
         generated: list[tuple[Path, float]] = []
         count = len(ready_segments)
 
