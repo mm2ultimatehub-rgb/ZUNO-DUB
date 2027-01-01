@@ -39,5 +39,7 @@ export interface Health {
   service: string;
   redis: boolean;
   ffmpeg: boolean;
+  diarization: boolean;
+  demucs: boolean;
   ai_models: string;
 }
