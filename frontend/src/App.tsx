@@ -344,6 +344,7 @@ export default function App() {
                 <div className="feature-row"><Users size={16} /><span>Çoklu konuşmacı ayrımı</span><span className="feature-state">{health?.diarization ? "Etkin" : "Kapalı"}</span></div>
                 <div className="feature-row"><AudioLines size={16} /><span>Çapraz dil ses klonlama</span><span className="feature-state">XTTS-v2</span></div>
                 <div className="feature-row"><Sparkles size={16} /><span>Duygu ve ton aktarımı</span><span className="feature-state">Sınırlı</span></div>
+                <div className="feature-row"><ShieldCheck size={16} /><span>XTTS model lisansı</span><span className={"feature-state " + (health?.xtts_terms_accepted ? "healthy" : "warning")}>{health?.xtts_terms_accepted ? "Onaylandı" : "Onay gerekli"}</span></div>
               </div>
               <div className="panel how-panel">
                 <div className="how-title"><WandSparkles size={17} /><h3>İş akışı</h3></div>
