@@ -1,4 +1,5 @@
 import uuid
+import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
@@ -58,7 +59,9 @@ def health() -> dict:
         "ok": True,
         "service": "zuno-dub-api",
         "redis": redis_ok,
-        "ffmpeg": Path("/usr/bin/ffmpeg").exists(),
+        "ffmpeg": shutil.which("ffmpeg") is not None,
+        "diarization": bool(settings.enable_diarization and settings.hf_token),
+        "demucs": bool(settings.enable_demucs),
         "ai_models": "loaded by worker when required",
     }
 
@@ -71,6 +74,8 @@ async def create_project(
     source_language: Annotated[str, Form()] = settings.source_language,
     target_language: Annotated[str, Form()] = settings.target_language,
 ) -> Project:
+    if source_language.lower() != "en" or target_language.lower() != "tr":
+        raise HTTPException(status_code=422, detail="This release supports English to Turkish dubbing only.")
     if not consent_confirmed:
         raise HTTPException(
             status_code=400,
@@ -148,19 +153,8 @@ def analyze_project(project_id: str, session: SessionDep) -> Project:
     project = session.get(Project, project_id)
     if project is None:
         raise HTTPException(status_code=404, detail="Project not found.")
-    if project.status in {"processing", "rendering"}:
+    if project.status in {"queued", "processing", "rendering"}:
         raise HTTPException(status_code=409, detail="This project is already processing.")
-    try:
-        queue = get_queue()
-        queue.enqueue(
-            "app.tasks.analyze_project",
-            project_id,
-            job_timeout=settings.rq_job_timeout_seconds,
-            result_ttl=86400,
-        )
-    except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"Could not reach the Redis worker queue: {exc}") from exc
-
     project.status = "queued"
     project.stage = "Waiting for the AI worker."
     project.progress = 1
@@ -168,6 +162,21 @@ def analyze_project(project_id: str, session: SessionDep) -> Project:
     project.updated_at = datetime.now(timezone.utc)
     session.add(project)
     session.commit()
+    try:
+        get_queue().enqueue(
+            "app.tasks.analyze_project",
+            project_id,
+            job_timeout=settings.rq_job_timeout_seconds,
+            result_ttl=86400,
+        )
+    except Exception as exc:
+        project.status = "failed"
+        project.stage = "Could not queue analysis"
+        project.error_message = str(exc)
+        session.add(project)
+        session.commit()
+        session.refresh(project)
+        raise HTTPException(status_code=503, detail=f"Could not reach the Redis worker queue: {exc}") from exc
     session.refresh(project)
     return project
 
@@ -220,6 +229,13 @@ def render_dub(project_id: str, session: SessionDep) -> Project:
     if segment is None:
         raise HTTPException(status_code=409, detail="Analyze the video and review its Turkish translations first.")
 
+    project.status = "queued"
+    project.stage = "Waiting to render the Turkish dub."
+    project.progress = 1
+    project.error_message = None
+    project.updated_at = datetime.now(timezone.utc)
+    session.add(project)
+    session.commit()
     try:
         get_queue().enqueue(
             "app.tasks.dub_project",
@@ -228,15 +244,13 @@ def render_dub(project_id: str, session: SessionDep) -> Project:
             result_ttl=86400,
         )
     except Exception as exc:
+        project.status = "failed"
+        project.stage = "Could not queue dubbing"
+        project.error_message = str(exc)
+        session.add(project)
+        session.commit()
+        session.refresh(project)
         raise HTTPException(status_code=503, detail=f"Could not reach the Redis worker queue: {exc}") from exc
-
-    project.status = "queued"
-    project.stage = "Waiting to render the Turkish dub."
-    project.progress = 1
-    project.error_message = None
-    project.updated_at = datetime.now(timezone.utc)
-    session.add(project)
-    session.commit()
     session.refresh(project)
     return project
 
