@@ -248,7 +248,7 @@ export default function App() {
                   <div><h2>Yeni video projesi</h2><p>Kaynak videonu yükle ve proje oluştur.</p></div>
                   <span className="step-number">01 / 03</span>
                 </div>
-                <label className={"dropzone " + (file ? "has-file" : "")}>
+                <label className={"dropzone " + (file ? "has-file" : "")} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; }} onDrop={(event) => { event.preventDefault(); const dropped = event.dataTransfer.files?.[0]; if (dropped) setFile(dropped); }}>
                   <input type="file" accept="video/mp4,video/quicktime,video/x-matroska,video/webm,video/x-msvideo,.mkv" onChange={(event) => setFile(event.target.files?.[0] || null)} />
                   <div className="upload-symbol"><CloudUpload size={25} /></div>
                   {file ? <><strong>{file.name}</strong><span>{(file.size / (1024 * 1024)).toFixed(1)} MB · Yüklemeye hazır</span></> : <><strong>Videonu buraya bırak veya dosya seç</strong><span>MP4, MKV, MOV, WEBM, AVI · Sunucu sınırı .env dosyasından ayarlanır</span></>}
@@ -341,7 +341,7 @@ export default function App() {
                 <h3>Karaktere özel ses profili</h3>
                 <p>WhisperX konuşmacı etiketleri çıkarır. XTTS-v2, her karakterin kaynak sesini Türkçe konuşma üretmek için referans alır.</p>
                 <div className="info-divider" />
-                <div className="feature-row"><Users size={16} /><span>Çoklu konuşmacı ayrımı</span><span className="feature-state">{health?.redis ? "Worker" : "Bekliyor"}</span></div>
+                <div className="feature-row"><Users size={16} /><span>Çoklu konuşmacı ayrımı</span><span className="feature-state">{health?.diarization ? "Etkin" : "Kapalı"}</span></div>
                 <div className="feature-row"><AudioLines size={16} /><span>Çapraz dil ses klonlama</span><span className="feature-state">XTTS-v2</span></div>
                 <div className="feature-row"><Sparkles size={16} /><span>Duygu ve ton aktarımı</span><span className="feature-state">Sınırlı</span></div>
               </div>
