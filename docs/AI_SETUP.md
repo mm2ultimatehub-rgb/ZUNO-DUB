@@ -22,15 +22,15 @@ For better performance, use a Linux host with a supported NVIDIA driver and a Py
 1. Install Python 3.11 and FFmpeg.
 2. Create and activate a virtual environment.
 3. Install API dependencies.
-4. Install the matching PyTorch and torchaudio build from the official PyTorch selector.
-5. Install the AI dependencies.
+4. Install the matching PyTorch and torchaudio build from the official PyTorch selector. For PyTorch 2.9 or newer, install the matching torchcodec wheel too.
+5. Install the AI dependencies, including the maintained coqui-tts package.
 
    ```bash
    cd backend
    python -m venv .venv
    source .venv/bin/activate
    pip install -r requirements.txt
-   # Install torch + torchaudio for the host's exact CUDA/CPU setup.
+   # Install torch + torchaudio (and torchcodec on PyTorch 2.9+) for the host's exact CUDA/CPU setup.
    pip install -r requirements-ai.txt
    ```
 
@@ -64,7 +64,7 @@ The initial pipeline targets English-to-Turkish only. It downloads Helsinki-NLP/
 
 ## 5. Voice cloning
 
-The current adapter uses XTTS-v2 with a reference assembled from the original voice's speech segments. It needs at least about six seconds of usable reference audio per speaker. Clean dialogue produces better results than music-heavy, overlapping, or noisy clips.
+The current adapter uses XTTS-v2 through the maintained coqui-tts Python package (the import path remains TTS.api) with a reference assembled from the original voice's speech segments. It needs at least about six seconds of usable reference audio per speaker. Clean dialogue produces better results than music-heavy, overlapping, or noisy clips.
 
 XTTS-v2 supports Turkish cross-language cloning, but its model weights are licensed under the Coqui Public Model License, which is non-commercial. This is a legal limitation of the selected model, not a technical setting. Obtain separate permission/a commercial license before any commercial use. Model weights are not stored in this repository.
 
