@@ -29,6 +29,12 @@ class SegmentEdit(BaseModel):
     translated_text: str | None = Field(default=None, max_length=5000)
 
 
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    create_db_and_tables()
+    yield
+
+
 app = FastAPI(
     title="ZUNO DUB API",
     version="0.1.0",
@@ -43,12 +49,6 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["*"],
 )
-
-
-@asynccontextmanager
-async def lifespan(_: FastAPI):
-    create_db_and_tables()
-    yield
 
 
 @app.get("/api/health")
