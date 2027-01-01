@@ -93,7 +93,8 @@ def mux_dubbed_video(
     command.extend([
         "-filter_complex_script", str(filter_script),
         "-map", "0:v:0", "-map", "[outa]",
-        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
         "-movflags", "+faststart", "-t", f"{duration:.3f}", str(output_path),
     ])
     try:
