@@ -1,0 +1,27 @@
+name: AI Worker Image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/Dockerfile.ai"
+      - "backend/requirements-ai.txt"
+      - "backend/requirements.txt"
+      - "backend/app/tasks.py"
+      - ".github/workflows/ai-worker.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "backend/Dockerfile.ai"
+      - "backend/requirements-ai.txt"
+      - "backend/requirements.txt"
+      - "backend/app/tasks.py"
+      - ".github/workflows/ai-worker.yml"
+
+jobs:
+  build-ai-worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build AI worker and smoke-test Coqui import
+        run: docker build --pull -f backend/Dockerfile.ai -t zuno-dub-ai:ci backend
