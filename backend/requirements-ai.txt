@@ -1,0 +1,13 @@
+# Install a PyTorch build matching the host CUDA driver first:
+# https://pytorch.org/get-started/locally/
+# CPU-only installations may use the standard CPU wheels from PyTorch.
+
+torch>=2.5
+torchaudio>=2.5
+whisperx>=3.3,<4
+transformers>=4.41,<5
+sentencepiece>=0.2
+numpy<2
+TTS==0.22.0
+demucs>=4.0,<5
+soundfile>=0.13
