@@ -11,7 +11,7 @@
 - FFmpeg media probing, audio extraction, and final MP4 muxing.
 - WhisperX transcription + word/segment timestamps; optional pyannote speaker diarization through WhisperX when a Hugging Face token and accepted model terms are available.
 - Local English-to-Turkish translation with Helsinki-NLP OPUS-MT.
-- XTTS-v2 adapter for cross-language Turkish voice cloning from each diarized speaker's own source audio.
+- XTTS-v2 adapter via the maintained coqui-tts package for cross-language Turkish voice cloning from each diarized speaker's own source audio.
 - Optional Demucs two-stem separation to preserve background audio while replacing speech.
 - Docker Compose, environment examples, and CI checks.
 
