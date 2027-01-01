@@ -57,6 +57,8 @@ def _transcribe(audio_path: Path) -> tuple[list[dict], str, list[str]]:
 
     warnings: list[str] = []
     language = result.get("language") or settings.source_language
+    if not str(language).lower().startswith("en"):
+        raise RuntimeError("This release detected source language " + str(language) + "; English to Turkish only.")
 
     try:
         align_model, metadata = whisperx.load_align_model(language_code=language, device=device)
@@ -142,6 +144,8 @@ def _translate_lines(lines: list[str]) -> list[str]:
         translated.extend(tokenizer.batch_decode(generated, skip_special_tokens=True))
 
     del model
+    import gc
+    gc.collect()
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
     return [text.strip() for text in translated]
