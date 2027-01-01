@@ -1,0 +1,44 @@
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=False)
+
+    data_dir: Path = Path("./data")
+    redis_url: str = "redis://localhost:6379/0"
+    max_upload_mb: int = 2048
+    cors_origins: str = "http://localhost:5173"
+    source_language: str = "en"
+    target_language: str = "tr"
+
+    asr_model: str = "medium"
+    hf_token: str | None = None
+    enable_diarization: bool = False
+    enable_demucs: bool = True
+    xtts_model_name: str = "tts_models/multilingual/multi-dataset/xtts_v2"
+    translation_model: str = "Helsinki-NLP/opus-mt-tc-big-en-tr"
+    rq_job_timeout_seconds: int = 14400
+
+    @property
+    def database_url(self) -> str:
+        return f"sqlite:///{(self.data_dir / 'zun dub.sqlite3').as_posix()}"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    settings = Settings()
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    (settings.data_dir / "uploads").mkdir(parents=True, exist_ok=True)
+    (settings.data_dir / "work").mkdir(parents=True, exist_ok=True)
+    (settings.data_dir / "outputs").mkdir(parents=True, exist_ok=True)
+    return settings
+
+
+settings = get_settings()
