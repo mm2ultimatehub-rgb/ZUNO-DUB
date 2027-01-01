@@ -1,0 +1,7 @@
+fastapi>=0.115,<1
+uvicorn[standard]>=0.34,<1
+python-multipart>=0.0.20
+pydantic-settings>=2.8,<3
+sqlmodel>=0.0.24,<1
+redis>=5.2,<7
+rq>=2.1,<3
