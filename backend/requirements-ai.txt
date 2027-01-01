@@ -1,13 +1,12 @@
-# Install a PyTorch build matching the host CUDA driver first:
+# Install torch/torchaudio (and torchcodec for PyTorch 2.9+) separately
+# using the wheel index that matches the host CPU/CUDA driver:
 # https://pytorch.org/get-started/locally/
-# CPU-only installations may use the standard CPU wheels from PyTorch.
+# The default CPU Docker worker installs these in backend/Dockerfile.ai.
 
-torch>=2.5
-torchaudio>=2.5
 whisperx>=3.3,<4
-transformers>=4.41,<5
+transformers>=4.41,<6
 sentencepiece>=0.2
 numpy<2
-TTS==0.22.0
+coqui-tts==0.29.0
 demucs>=4.0,<5
 soundfile>=0.13
