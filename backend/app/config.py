@@ -24,7 +24,7 @@ class Settings(BaseSettings):
 
     @property
     def database_url(self) -> str:
-        return f"sqlite:///{(self.data_dir / 'zun dub.sqlite3').as_posix()}"
+        return f"sqlite:///{(self.data_dir / 'zuno-dub.sqlite3').as_posix()}"
 
     @property
     def cors_origin_list(self) -> list[str]:
