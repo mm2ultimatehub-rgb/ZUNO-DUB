@@ -1,5 +1,6 @@
 import uuid
 import shutil
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
@@ -32,6 +33,7 @@ app = FastAPI(
     title="ZUNO DUB API",
     version="0.1.0",
     description="Self-hosted AI video dubbing pipeline API.",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -43,9 +45,10 @@ app.add_middleware(
 )
 
 
-@app.on_event("startup")
-def on_startup() -> None:
+@asynccontextmanager
+async def lifespan(_: FastAPI):
     create_db_and_tables()
+    yield
 
 
 @app.get("/api/health")
