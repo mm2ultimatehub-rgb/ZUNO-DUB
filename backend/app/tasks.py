@@ -280,6 +280,12 @@ def dub_project(project_id: str) -> None:
         if not ready_segments:
             raise RuntimeError("There are no Turkish translations to render.")
 
+        if not settings.coqui_tos_agreed:
+            raise RuntimeError(
+                "XTTS-v2 requires explicit acceptance of the Coqui Public Model License. "
+                "Read https://coqui.ai/cpml and set COQUI_TOS_AGREED=1 in .env only after you accept its terms."
+            )
+
         try:
             import torch
             from TTS.api import TTS
