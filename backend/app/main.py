@@ -65,6 +65,7 @@ def health() -> dict:
         "ffmpeg": shutil.which("ffmpeg") is not None,
         "diarization": bool(settings.enable_diarization and settings.hf_token),
         "demucs": bool(settings.enable_demucs),
+        "xtts_terms_accepted": bool(settings.coqui_tos_agreed),
         "ai_models": "loaded by worker when required",
     }
 
