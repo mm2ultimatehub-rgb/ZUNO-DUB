@@ -41,5 +41,6 @@ export interface Health {
   ffmpeg: boolean;
   diarization: boolean;
   demucs: boolean;
+  xtts_terms_accepted: boolean;
   ai_models: string;
 }
