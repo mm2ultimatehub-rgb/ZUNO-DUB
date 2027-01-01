@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     enable_diarization: bool = False
     enable_demucs: bool = True
     xtts_model_name: str = "tts_models/multilingual/multi-dataset/xtts_v2"
+    coqui_tos_agreed: bool = False
     translation_model: str = "Helsinki-NLP/opus-mt-tc-big-en-tr"
     rq_job_timeout_seconds: int = 14400
 
