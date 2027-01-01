@@ -66,7 +66,7 @@ The initial pipeline targets English-to-Turkish only. It downloads Helsinki-NLP/
 
 The current adapter uses XTTS-v2 through the maintained coqui-tts Python package (the import path remains TTS.api) with a reference assembled from the original voice's speech segments. It needs at least about six seconds of usable reference audio per speaker. Clean dialogue produces better results than music-heavy, overlapping, or noisy clips.
 
-XTTS-v2 supports Turkish cross-language cloning, but its model weights are licensed under the Coqui Public Model License, which is non-commercial. This is a legal limitation of the selected model, not a technical setting. Obtain separate permission/a commercial license before any commercial use. Model weights are not stored in this repository.
+XTTS-v2 supports Turkish cross-language cloning, but its model weights are licensed under the Coqui Public Model License (CPML), which is non-commercial by default. Before first use, read https://coqui.ai/cpml. Only after you accept the applicable terms, set COQUI_TOS_AGREED=1 in .env and restart the worker. The default is 0 and the application refuses to download/load XTTS until you make that decision. Commercial use requires a separate commercial license from Coqui. Model weights are not stored in this repository.
 
 The app requires the user to confirm that they have rights or permission to process the uploaded video and clone its speakers. Only use voice references with the speaker's consent or another valid legal basis.
 
