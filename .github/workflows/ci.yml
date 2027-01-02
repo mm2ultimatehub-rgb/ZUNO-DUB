@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/timeline-aware-dubbing, feat/chatterbox-tts-option]
   pull_request:
     branches: [main, feat/timeline-aware-dubbing]
 
