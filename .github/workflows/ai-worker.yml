@@ -11,7 +11,7 @@ on:
       - "backend/app/tasks.py"
       - ".github/workflows/ai-worker.yml"
   pull_request:
-    branches: [main]
+    branches: [main, feat/chatterbox-tts-option]
     paths:
       - "backend/Dockerfile.ai"
       - "backend/requirements-ai.txt"
