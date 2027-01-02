@@ -6,6 +6,7 @@ on:
     paths:
       - "backend/Dockerfile.ai"
       - "backend/requirements-ai.txt"
+      - "backend/requirements-voxcpm.txt"
       - "backend/requirements.txt"
       - "backend/app/tasks.py"
       - ".github/workflows/ai-worker.yml"
