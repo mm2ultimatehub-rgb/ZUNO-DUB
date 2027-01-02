@@ -2,15 +2,16 @@ name: AI Worker Image
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/free-voxcpm2-turkish-engine]
     paths:
       - "backend/Dockerfile.ai"
       - "backend/requirements-ai.txt"
+      - "backend/requirements-voxcpm.txt"
       - "backend/requirements.txt"
       - "backend/app/tasks.py"
       - ".github/workflows/ai-worker.yml"
   pull_request:
-    branches: [main]
+    branches: [main, feat/chatterbox-tts-option]
     paths:
       - "backend/Dockerfile.ai"
       - "backend/requirements-ai.txt"

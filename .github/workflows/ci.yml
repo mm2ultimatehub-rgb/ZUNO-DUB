@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, feat/timeline-aware-dubbing, feat/chatterbox-tts-option]
+    branches: [main, feat/timeline-aware-dubbing, feat/chatterbox-tts-option, feat/free-voxcpm2-turkish-engine]
   pull_request:
-    branches: [main, feat/timeline-aware-dubbing]
+    branches: [main, feat/timeline-aware-dubbing, feat/chatterbox-tts-option]
 
 jobs:
   backend:

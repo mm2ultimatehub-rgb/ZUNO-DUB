@@ -58,6 +58,26 @@ XTTS-v2 supports Turkish cross-language cloning, but its model weights are licen
 
 The app requires the user to confirm that they have rights or permission to process the uploaded video and clone its speakers. Only use voice references with the speaker's consent or another valid legal basis.
 
+### Optional free/open VoxCPM2 provider
+
+VoxCPM2 supports Turkish reference-audio voice cloning and is published under Apache-2.0. It is an optional alternative to XTTS-v2 that avoids XTTS's Coqui Public Model License. The model is approximately 2B parameters and needs substantially more resources than a small fixed-voice TTS engine. CPU inference is possible but can be very slow; a supported GPU is recommended.
+
+Install its separate dependency file after the base AI requirements and after selecting a PyTorch build compatible with your CPU/CUDA host:
+
+    pip install -r requirements-voxcpm.txt
+
+Set the provider and optional generation controls in the root `.env`:
+
+    TTS_PROVIDER=voxcpm2
+    VOXCPM_MODEL_NAME=openbmb/VoxCPM2
+    VOXCPM_CFG_VALUE=2.0
+    VOXCPM_INFERENCE_TIMESTEPS=10
+
+The model downloads on first use and is cached under the Hugging Face model cache. Keep that cache on persistent storage. The worker disables the upstream compile warm-up for safer background-job execution. Actual memory use and speed depend on the GPU and installed PyTorch build; check available memory before processing a long film.
+
+For Docker Compose, set `INSTALL_VOXCPM2=1` in `.env`, then rebuild the worker with `docker compose build worker`. The default image intentionally remains CPU-only; for an NVIDIA GPU build, set `PYTORCH_INDEX_URL` to the exact CUDA wheel index matching your driver and PyTorch version, and configure Docker's NVIDIA runtime. Do not guess the CUDA index. On a CPU-only host, the provider can run but will be slow.
+
+
 ## 6. Dialogue timing and background mix
 
 Generated Turkish lines are compared with the source segment's start/end window. If a line runs long, FFmpeg's tempo filter gently speeds it up (default maximum 1.20x) rather than cutting off the end. Lines that still exceed their source window are left complete and reported in the project's final status so the user can adjust the transcript timing or shorten the translation.

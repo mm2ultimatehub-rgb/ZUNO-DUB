@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     chatterbox_url: str = "http://chatterbox:8010"
     chatterbox_exaggeration: float = 0.5
     chatterbox_cfg_weight: float = 0.5
+    # Optional Apache-2.0 Turkish-capable reference voice model.
+    voxcpm_model_name: str = "openbmb/VoxCPM2"
+    voxcpm_cfg_value: float = 2.0
+    voxcpm_inference_timesteps: int = 10
     rq_job_timeout_seconds: int = 14400
 
     @property

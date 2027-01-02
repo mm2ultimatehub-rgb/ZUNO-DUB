@@ -12,6 +12,7 @@
 - WhisperX transcription + word/segment timestamps; optional pyannote speaker diarization through WhisperX when a Hugging Face token and accepted model terms are available.
 - Local English-to-Turkish translation with Helsinki-NLP OPUS-MT.
 - XTTS-v2 adapter via the maintained coqui-tts package for cross-language Turkish voice cloning from each diarized speaker's own source audio.
+- Optional VoxCPM2 adapter for Turkish reference-voice cloning with Apache-2.0 model/code licensing; install its separate dependency file to enable it.
 - Optional Demucs two-stem separation to preserve background audio while replacing speech.
 - Docker Compose, environment examples, and CI checks.
 
@@ -33,6 +34,7 @@ Automatic diarization, word alignment, translation, and timing are imperfect. Ov
 - **WhisperX**: BSD-2-Clause code; diarization uses pyannote's speaker-diarization-community-1 model. Hugging Face access requires accepting that model's conditions and setting HF_TOKEN.
 - **OPUS-MT English → Turkish**: Helsinki-NLP/opus-mt-tc-big-en-tr, released under Apache-2.0 OR CC-BY-4.0. The application uses it locally.
 - **XTTS-v2**: supports Turkish and cross-language voice cloning, but the model is under the **Coqui Public Model License**. That license is non-commercial. Do not use its weights or outputs for commercial activity unless you have a separate permission/license from the rights holder. The code does not bundle model weights.
+- **VoxCPM2**: optional Turkish reference-voice cloning engine under **Apache-2.0**. Install `backend/requirements-voxcpm.txt` and set `TTS_PROVIDER=voxcpm2` to use it. It is a large ~2B model; GPU memory and runtime requirements vary, and CPU processing can be slow.
 - **Demucs**: MIT-licensed code. Its model weights and outputs should still be reviewed against the upstream terms before redistribution.
 - **Fish Audio** is not enabled by default. Its current community license says public, self-serve hosted voice-generation/voice-cloning services require a separate written license.
 
@@ -60,7 +62,7 @@ Only clone a voice when you have the speaker's permission or another valid legal
 
 The default Docker image intentionally contains the API dependencies only. AI dependencies and large model weights are installed separately in the worker image/profile. Follow docs/AI_SETUP.md before starting AI jobs.
 
-For native GPU installs, follow your matching PyTorch/CUDA instructions first, then install backend/requirements-ai.txt. Do not install a random CUDA wheel into an incompatible driver environment.
+For native GPU installs, follow your matching PyTorch/CUDA instructions first, then install backend/requirements-ai.txt. To enable VoxCPM2, additionally install backend/requirements-voxcpm.txt. Do not install a random CUDA wheel into an incompatible driver environment.
 
 ## Configuration
 
@@ -73,13 +75,15 @@ See .env.example. Important settings:
 - ENABLE_DIARIZATION: enable automatic speaker labeling only after model access is granted.
 - ENABLE_DEMUCS: separate speech from background audio when installed.
 - XTTS_MODEL_NAME: XTTS-v2 model identifier.
+- TTS_PROVIDER: choose `xtts`, experimental `chatterbox`, or optional `voxcpm2`.
+- VOXCPM_MODEL_NAME: VoxCPM2 model identifier when using that provider.
 - MAX_UPLOAD_MB: upload limit.
 
 ## Project layout
 
     frontend/       React + TypeScript studio
     backend/app/    FastAPI API, persistence, queue, AI pipeline
-    docs/           AI setup, architecture, troubleshooting
+    docs/           AI setup, architecture, free resources, troubleshooting
     .github/        CI workflow
 
 ## Development checks

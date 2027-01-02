@@ -14,10 +14,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY requirements.txt requirements-ai.txt ./
+ARG INSTALL_VOXCPM2=0
+ARG PYTORCH_INDEX_URL=https://download.pytorch.org/whl/cpu
+COPY requirements.txt requirements-ai.txt requirements-voxcpm.txt ./
 RUN pip install --upgrade pip && pip install -r requirements.txt
-RUN pip install --index-url https://download.pytorch.org/whl/cpu torch torchaudio torchcodec
+RUN pip install --index-url ${PYTORCH_INDEX_URL} torch torchaudio torchcodec
 RUN pip install -r requirements-ai.txt
+RUN if [ "$INSTALL_VOXCPM2" = "1" ]; then pip install -r requirements-voxcpm.txt; fi
 RUN python -c "from TTS.api import TTS; print('Coqui TTS import OK')"
 
 COPY app ./app

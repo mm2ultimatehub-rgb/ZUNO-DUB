@@ -34,6 +34,9 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile.ai
+      args:
+        INSTALL_VOXCPM2: ${INSTALL_VOXCPM2:-0}
+        PYTORCH_INDEX_URL: ${PYTORCH_INDEX_URL:-https://download.pytorch.org/whl/cpu}
     env_file:
       - .env
     environment:
