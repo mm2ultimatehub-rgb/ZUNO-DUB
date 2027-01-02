@@ -2,7 +2,7 @@ name: AI Worker Image
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/free-voxcpm2-turkish-engine]
     paths:
       - "backend/Dockerfile.ai"
       - "backend/requirements-ai.txt"
