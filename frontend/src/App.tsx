@@ -75,7 +75,12 @@ export default function App() {
 
   useEffect(() => {
     void refreshProjects();
-    void api.health().then(setHealth).catch(() => setHealth(null));
+    const refreshHealth = () => {
+      void api.health().then(setHealth).catch(() => setHealth(null));
+    };
+    refreshHealth();
+    const timer = window.setInterval(refreshHealth, 15000);
+    return () => window.clearInterval(timer);
   }, [refreshProjects]);
 
   useEffect(() => {
