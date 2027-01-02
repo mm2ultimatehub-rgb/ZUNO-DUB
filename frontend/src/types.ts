@@ -42,5 +42,7 @@ export interface Health {
   diarization: boolean;
   demucs: boolean;
   xtts_terms_accepted: boolean;
+  tts_provider: string;
+  chatterbox_ready: boolean;
   ai_models: string;
 }

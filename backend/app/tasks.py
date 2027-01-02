@@ -1,7 +1,10 @@
+import json
 import logging
 import os
 import re
 import shutil
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -12,6 +15,39 @@ from .db import Project, Segment, engine
 from .media import extract_audio, fit_speech_to_slot, mux_dubbed_video, probe_media, run
 
 logger = logging.getLogger("zuno.tasks")
+
+
+def _synthesize_chatterbox(text: str, reference_audio: Path, target_path: Path) -> None:
+    """Ask the isolated Chatterbox service for one Turkish cloned-voice segment."""
+    payload = json.dumps({
+        "text": text,
+        "language_id": "tr",
+        "audio_prompt_path": str(reference_audio),
+        "exaggeration": min(max(settings.chatterbox_exaggeration, 0.0), 1.0),
+        "cfg_weight": min(max(settings.chatterbox_cfg_weight, 0.0), 1.0),
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        settings.chatterbox_url.rstrip("/") + "/synthesize",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=900) as response:
+            audio_bytes = response.read()
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[-1500:]
+        raise RuntimeError(f"Chatterbox synthesis failed ({exc.code}): {detail}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(
+            "Chatterbox service is unavailable. Start it with Docker Compose profile 'chatterbox' "
+            "and set TTS_PROVIDER=chatterbox."
+        ) from exc
+
+    if not audio_bytes.startswith(b"RIFF") or len(audio_bytes) < 44:
+        raise RuntimeError("Chatterbox returned an invalid WAV response.")
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    target_path.write_bytes(audio_bytes)
 
 
 def _project_dir(project_id: str) -> Path:
@@ -306,21 +342,30 @@ def dub_project(project_id: str) -> None:
         if not ready_segments:
             raise RuntimeError("There are no Turkish translations to render.")
 
-        if not settings.coqui_tos_agreed:
-            raise RuntimeError(
-                "XTTS-v2 requires explicit acceptance of the Coqui Public Model License. "
-                "Read https://coqui.ai/cpml and set COQUI_TOS_AGREED=1 in .env only after you accept its terms."
-            )
-        os.environ["COQUI_TOS_AGREED"] = "1"
+        provider = settings.tts_provider.strip().lower()
+        if provider not in {"xtts", "chatterbox"}:
+            raise RuntimeError("TTS_PROVIDER must be either 'xtts' or 'chatterbox'.")
 
-        try:
-            import torch
-            from TTS.api import TTS
-        except ImportError as exc:
-            raise RuntimeError(
-                "XTTS-v2 dependencies are missing. Install backend/requirements-ai.txt in the worker "
-                "and review the Coqui Public Model License before using the model."
-            ) from exc
+        torch = None
+        synthesizer = None
+        if provider == "xtts":
+            if not settings.coqui_tos_agreed:
+                raise RuntimeError(
+                    "XTTS-v2 requires explicit acceptance of the Coqui Public Model License. "
+                    "Read https://coqui.ai/cpml and set COQUI_TOS_AGREED=1 only after you accept its terms."
+                )
+            os.environ["COQUI_TOS_AGREED"] = "1"
+            try:
+                import torch as torch_module
+                from TTS.api import TTS
+            except ImportError as exc:
+                raise RuntimeError(
+                    "XTTS-v2 dependencies are missing. Install backend/requirements-ai.txt in the worker "
+                    "and review the Coqui Public Model License before using the model."
+                ) from exc
+            torch = torch_module
+        elif project.target_language.lower() != "tr":
+            raise RuntimeError("The optional Chatterbox provider is currently configured for Turkish output.")
 
         work_dir = _project_dir(project_id)
         audio_path = work_dir / "source-audio.wav"
@@ -340,8 +385,20 @@ def dub_project(project_id: str) -> None:
             )
 
         _set_project(project_id, stage="Loading Turkish voice model", progress=20)
-        tts_device = "cuda" if torch.cuda.is_available() else "cpu"
-        synthesizer = TTS(settings.xtts_model_name).to(tts_device)
+        if provider == "xtts":
+            tts_device = "cuda" if torch.cuda.is_available() else "cpu"
+            synthesizer = TTS(settings.xtts_model_name).to(tts_device)
+        else:
+            try:
+                health_request = urllib.request.Request(settings.chatterbox_url.rstrip("/") + "/health")
+                with urllib.request.urlopen(health_request, timeout=5) as response:
+                    health_payload = json.loads(response.read().decode("utf-8"))
+                if not health_payload.get("ready"):
+                    raise RuntimeError("Chatterbox model is not ready on the synthesis service.")
+            except Exception as exc:
+                raise RuntimeError(
+                    "Chatterbox service is not ready. Start the optional chatterbox profile and verify its model download."
+                ) from exc
         generated: list[tuple[Path, float]] = []
         count = len(ready_segments)
         compressed_lines = 0
@@ -351,12 +408,15 @@ def dub_project(project_id: str) -> None:
             speaker_id = segment.speaker_id or "speaker_1"
             target = work_dir / "dub_clips" / f"segment_{segment.id:06d}.wav"
             target.parent.mkdir(parents=True, exist_ok=True)
-            synthesizer.tts_to_file(
-                text=segment.translated_text,
-                file_path=str(target),
-                speaker_wav=str(references[speaker_id]),
-                language=project.target_language,
-            )
+            if provider == "xtts":
+                synthesizer.tts_to_file(
+                    text=segment.translated_text,
+                    file_path=str(target),
+                    speaker_wav=str(references[speaker_id]),
+                    language=project.target_language,
+                )
+            else:
+                _synthesize_chatterbox(segment.translated_text, references[speaker_id], target)
 
             slot_seconds = max(0.25, float(segment.end) - float(segment.start))
             timed_path, tempo_factor, overflows = fit_speech_to_slot(
@@ -377,7 +437,8 @@ def dub_project(project_id: str) -> None:
                 progress=progress,
             )
 
-        del synthesizer
+        if synthesizer is not None:
+            del synthesizer
         background_path, background_note, background_volume = _make_background(audio_path, project_id)
         _set_project(project_id, stage="Mixing and exporting MP4", progress=88)
         duration = project.duration_seconds

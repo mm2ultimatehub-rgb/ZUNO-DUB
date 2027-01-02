@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     # Maximum speaking-tempo increase when fitting Turkish lines to the source timeline.
     # The worker clamps this to 1.0-1.5 so an env typo cannot make speech unintelligible.
     max_tts_speed: float = 1.2
+    # Optional isolated service keeps Chatterbox dependencies away from the WhisperX/XTTS worker.
+    tts_provider: str = "xtts"
+    chatterbox_url: str = "http://chatterbox:8010"
+    chatterbox_exaggeration: float = 0.5
+    chatterbox_cfg_weight: float = 0.5
     rq_job_timeout_seconds: int = 14400
 
     @property

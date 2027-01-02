@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/timeline-aware-dubbing, feat/chatterbox-tts-option]
   pull_request:
     branches: [main, feat/timeline-aware-dubbing]
 
@@ -25,7 +25,7 @@ jobs:
         run: pip install -r requirements-dev.txt
       - name: Compile backend
         working-directory: backend
-        run: python -m compileall -q app worker.py
+        run: python -m compileall -q app worker.py chatterbox_service.py
       - name: Run backend tests
         working-directory: backend
         env:

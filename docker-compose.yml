@@ -51,6 +51,28 @@ services:
         condition: service_started
     restart: unless-stopped
 
+  chatterbox:
+    profiles: ["chatterbox"]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.chatterbox
+    env_file:
+      - .env
+    environment:
+      DATA_DIR: /data
+      HF_HOME: /models/hf
+      CHATTERBOX_DEVICE: auto
+      CHATTERBOX_T3_MODEL: v3
+    volumes:
+      - zuno-data:/data
+      - chatterbox-model-cache:/models
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
   web:
     build:
       context: ./frontend
@@ -67,3 +89,4 @@ volumes:
   zuno-data:
   redis-data:
   model-cache:
+  chatterbox-model-cache:
