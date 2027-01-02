@@ -29,7 +29,7 @@ VOXCPM_CFG_VALUE=2.0
 VOXCPM_INFERENCE_TIMESTEPS=10
 ```
 
-The first run downloads model weights and caches them. Set up a persistent model cache so the download is not repeated. VoxCPM2 is added as an optional provider; XTTS and the experimental Chatterbox path remain available as separate choices.
+The first run downloads model weights and caches them. Set up a persistent model cache so the download is not repeated. For Docker Compose, set `INSTALL_VOXCPM2=1` in `.env` and run `docker compose build worker` before starting the services. The repository's default Docker worker uses CPU-only PyTorch; GPU builds require the correct CUDA PyTorch wheel index and NVIDIA container runtime. VoxCPM2 is an optional provider; XTTS and the experimental Chatterbox path remain available as separate choices.
 
 ## Free GPU options (with real limits)
 
