@@ -75,6 +75,8 @@ Set the provider and optional generation controls in the root `.env`:
 
 The model downloads on first use and is cached under the Hugging Face model cache. Keep that cache on persistent storage. The worker disables the upstream compile warm-up for safer background-job execution. Actual memory use and speed depend on the GPU and installed PyTorch build; check available memory before processing a long film.
 
+For Docker Compose, set `INSTALL_VOXCPM2=1` in `.env`, then rebuild the worker with `docker compose build worker`. The default image intentionally remains CPU-only; for an NVIDIA GPU build, set `PYTORCH_INDEX_URL` to the exact CUDA wheel index matching your driver and PyTorch version, and configure Docker's NVIDIA runtime. Do not guess the CUDA index. On a CPU-only host, the provider can run but will be slow.
+
 
 ## 6. Dialogue timing and background mix
 
