@@ -1,5 +1,8 @@
 import uuid
 import shutil
+import json
+import urllib.error
+import urllib.request
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -58,6 +61,13 @@ def health() -> dict:
         redis_ok = bool(get_redis().ping())
     except Exception:
         pass
+    chatterbox_ready = False
+    if settings.tts_provider.lower() == "chatterbox":
+        try:
+            with urllib.request.urlopen(settings.chatterbox_url.rstrip("/") + "/health", timeout=1.5) as response:
+                chatterbox_ready = bool(json.loads(response.read().decode("utf-8")).get("ready"))
+        except (urllib.error.URLError, TimeoutError, ValueError):
+            chatterbox_ready = False
     return {
         "ok": True,
         "service": "zuno-dub-api",
@@ -66,6 +76,8 @@ def health() -> dict:
         "diarization": bool(settings.enable_diarization and settings.hf_token),
         "demucs": bool(settings.enable_demucs),
         "xtts_terms_accepted": bool(settings.coqui_tos_agreed),
+        "tts_provider": settings.tts_provider.lower(),
+        "chatterbox_ready": chatterbox_ready,
         "ai_models": "loaded by worker when required",
     }
 

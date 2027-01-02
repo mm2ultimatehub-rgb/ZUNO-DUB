@@ -1,0 +1,25 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    HF_HOME=/models/hf
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ffmpeg \
+    libsndfile1 \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# This model runs in its own container because its pinned Torch/Transformers
+# stack can conflict with WhisperX and XTTS dependencies in the main worker.
+RUN pip install --upgrade pip && \
+    pip install "fastapi>=0.115,<1" "uvicorn[standard]>=0.34,<1" "chatterbox-tts==0.1.7"
+
+COPY chatterbox_service.py ./chatterbox_service.py
+RUN mkdir -p /data /models/hf
+
+EXPOSE 8010
+CMD ["uvicorn", "chatterbox_service:app", "--host", "0.0.0.0", "--port", "8010"]
