@@ -292,7 +292,7 @@ export default function App() {
                   <div className="pipeline">
                     <div className={"pipeline-step " + (["processing", "ready", "rendering", "completed"].includes(project.status) ? "done" : "")}><span>1</span><div><strong>Konuşma analizi</strong><small>WhisperX · zaman damgaları</small></div></div>
                     <div className={"pipeline-step " + (["ready", "rendering", "completed"].includes(project.status) ? "done" : "")}><span>2</span><div><strong>Türkçe çeviri</strong><small>OPUS-MT · satır satır inceleme</small></div></div>
-                    <div className={"pipeline-step " + (project.status === "completed" ? "done" : "")}><span>3</span><div><strong>Ses üretimi ve MP4</strong><small>{health?.tts_provider === "chatterbox" ? "Chatterbox V3 · FFmpeg" : "XTTS-v2 · FFmpeg"}</small></div></div>
+                    <div className={"pipeline-step " + (project.status === "completed" ? "done" : "")}><span>3</span><div><strong>Ses üretimi ve MP4</strong><small>{health?.tts_provider === "chatterbox" ? "Chatterbox V3 · FFmpeg" : health?.tts_provider === "voxcpm2" ? "VoxCPM2 · Açık model · FFmpeg" : "XTTS-v2 · FFmpeg"}</small></div></div>
                   </div>
                   <div className="panel-actions project-actions">
                     <span className="micro-note"><Clock3 size={14} /> Uzun videolar GPU gücüne göre zaman alabilir.</span>
@@ -347,7 +347,7 @@ export default function App() {
                 <p>WhisperX konuşmacıları ayırır. Sunucuda seçili motor, her karakterin referans sesini Türkçe dublaj için kullanır.</p>
                 <div className="info-divider" />
                 <div className="feature-row"><Users size={16} /><span>Çoklu konuşmacı ayrımı</span><span className="feature-state">{health?.diarization ? "Etkin" : "Kapalı"}</span></div>
-                <div className="feature-row"><AudioLines size={16} /><span>Çapraz dil ses klonlama</span><span className="feature-state">{health?.tts_provider === "chatterbox" ? "Chatterbox V3" : "XTTS-v2"}</span></div>
+                <div className="feature-row"><AudioLines size={16} /><span>Çapraz dil ses klonlama</span><span className="feature-state">{health?.tts_provider === "chatterbox" ? "Chatterbox V3" : health?.tts_provider === "voxcpm2" ? "VoxCPM2" : "XTTS-v2"}</span></div>
                 <div className="feature-row"><Sparkles size={16} /><span>Duygu ve ton aktarımı</span><span className="feature-state">{health?.tts_provider === "chatterbox" ? "Ayarlanabilir" : "Sınırlı"}</span></div>
                 {health?.tts_provider === "chatterbox" ? <div className="feature-row"><ShieldCheck size={16} /><span>Chatterbox servisi</span><span className={"feature-state " + (health.chatterbox_ready ? "healthy" : "warning")}>{health.chatterbox_ready ? "Hazır" : "Kapalı"}</span></div> : <div className="feature-row"><ShieldCheck size={16} /><span>XTTS model lisansı</span><span className={"feature-state " + (health?.xtts_terms_accepted ? "healthy" : "warning")}>{health?.xtts_terms_accepted ? "Onaylandı" : "Onay gerekli"}</span></div>}
               </div>
@@ -357,7 +357,7 @@ export default function App() {
                 <div className="how-step"><span>02</span><div><strong>Kontrol et ve düzelt</strong><p>Karakter atamalarını ve Türkçe metinleri gözden geçir.</p></div></div>
                 <div className="how-step"><span>03</span><div><strong>Dublajı dışa aktar</strong><p>Sesleri zaman çizelgesine yerleştirip MP4 oluştur.</p></div></div>
               </div>
-              <div className="license-note"><ShieldCheck size={16} /><p><strong>Ses izni ve model bilgisi</strong>Yalnızca izinli referans sesleri kullan. XTTS seçiliyse Coqui Public Model License geçerlidir. Chatterbox V3 seçiliyse ayrı izole servis kullanılır; bu arşivlenmiş araştırma modelinin güncel destek garantisi yoktur.</p></div>
+              <div className="license-note"><ShieldCheck size={16} /><p><strong>Ses izni ve model bilgisi</strong>Yalnızca izinli referans sesleri kullan. VoxCPM2 Apache-2.0 lisanslı açık bir seçenektir; XTTS için Coqui Public Model License geçerlidir. Chatterbox V3 arşivlenmiş deneysel bir modeldir.</p></div>
             </aside>
           </section>
           <footer className="page-footer"><span>ZUNO DUB <span className="footer-sep">/</span> v0.1.0</span><span><RefreshCw size={13} /> Yerel işleme · Model ağırlıkları ilk çalıştırmada indirilir</span></footer>
