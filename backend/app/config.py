@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     xtts_model_name: str = "tts_models/multilingual/multi-dataset/xtts_v2"
     coqui_tos_agreed: bool = False
     translation_model: str = "Helsinki-NLP/opus-mt-tc-big-en-tr"
+    # Maximum speaking-tempo increase when fitting Turkish lines to the source timeline.
+    # The worker clamps this to 1.0-1.5 so an env typo cannot make speech unintelligible.
+    max_tts_speed: float = 1.2
     rq_job_timeout_seconds: int = 14400
 
     @property

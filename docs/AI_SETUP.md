@@ -7,11 +7,7 @@ ZUNO DUB separates its lightweight web/API services from the model worker. This 
 1. Install Docker Engine and the Docker Compose plugin.
 2. Copy .env.example to .env.
 3. Review model licenses and set HF_TOKEN if you want automatic speaker diarization.
-4. Run:
-
-   ```bash
-   docker compose up --build
-   ```
+4. Run docker compose up --build.
 
 The default worker image installs CPU PyTorch. It is intended for an initial self-hosted test and can be very slow on a 22-minute film. Model weights are downloaded on first use and cached in the model-cache volume.
 
@@ -25,24 +21,16 @@ For better performance, use a Linux host with a supported NVIDIA driver and a Py
 4. Install the matching PyTorch and torchaudio build from the official PyTorch selector. For PyTorch 2.9 or newer, install the matching torchcodec wheel too.
 5. Install the AI dependencies, including the maintained coqui-tts package.
 
-   ```bash
-   cd backend
-   python -m venv .venv
-   source .venv/bin/activate
-   pip install -r requirements.txt
-   # Install torch + torchaudio (and torchcodec on PyTorch 2.9+) for the host's exact CUDA/CPU setup.
-   pip install -r requirements-ai.txt
-   ```
+    cd backend
+    python -m venv .venv
+    source .venv/bin/activate
+    pip install -r requirements.txt
+    pip install -r requirements-ai.txt
 
 Run API and worker in separate terminals:
 
-   ```bash
-   # Terminal 1: API
-   uvicorn app.main:app --host 0.0.0.0 --port 8000
-
-   # Terminal 2: worker
-   python worker.py
-   ```
+    uvicorn app.main:app --host 0.0.0.0 --port 8000
+    python worker.py
 
 Redis must be running and REDIS_URL must point to it. Start the frontend with npm install and npm run dev from frontend/.
 
@@ -66,13 +54,17 @@ The initial pipeline targets English-to-Turkish only. It downloads Helsinki-NLP/
 
 The current adapter uses XTTS-v2 through the maintained coqui-tts Python package (the import path remains TTS.api) with a reference assembled from the original voice's speech segments. It needs at least about six seconds of usable reference audio per speaker. Clean dialogue produces better results than music-heavy, overlapping, or noisy clips.
 
-XTTS-v2 supports Turkish cross-language cloning, but its model weights are licensed under the Coqui Public Model License (CPML), which is non-commercial by default. Before first use, read https://coqui.ai/cpml. Only after you accept the applicable terms, set COQUI_TOS_AGREED=1 in .env and restart the worker. The default is 0 and the application refuses to download/load XTTS until you make that decision. Commercial use requires a separate commercial license from Coqui. Model weights are not stored in this repository.
+XTTS-v2 supports Turkish cross-language cloning, but its model weights are licensed under the Coqui Public Model License (CPML), which is non-commercial by default. Before first use, read https://coqui.ai/cpml. Only after you accept the applicable terms, set COQUI_TOS_AGREED=1 in .env and restart the worker. Commercial use requires a separate commercial license from Coqui. Model weights are not stored in this repository.
 
 The app requires the user to confirm that they have rights or permission to process the uploaded video and clone its speakers. Only use voice references with the speaker's consent or another valid legal basis.
 
-## 6. Background audio
+## 6. Dialogue timing and background mix
 
-When ENABLE_DEMUCS=true and Demucs is installed, the worker attempts a two-stem separation and uses the no_vocals stem as the background bed. If separation fails, the app keeps the original audio; original dialogue can remain audible under the Turkish dub. Separation is not perfect and may remove some sound effects or background elements.
+Generated Turkish lines are compared with the source segment's start/end window. If a line runs long, FFmpeg's tempo filter gently speeds it up (default maximum 1.20x) rather than cutting off the end. Lines that still exceed their source window are left complete and reported in the project's final status so the user can adjust the transcript timing or shorten the translation.
+
+When Demucs succeeds, the worker uses its no-vocals stem as the background bed. When separation is unavailable or disabled, the original audio is mixed at a lower level (default 0.18) so source dialogue is less likely to overpower the Turkish voice. This fallback cannot perfectly remove the original speech; use Demucs for cleaner separation.
+
+Adjust MAX_TTS_SPEED in .env to tune the maximum tempo increase. The worker clamps it between 1.0x and 1.5x. Higher values may make speech sound unnatural.
 
 ## 7. Model sizing
 
