@@ -50,6 +50,60 @@ def probe_media(path: Path) -> dict[str, Any]:
     return {"duration": duration, "video": video, "audio": audio, "format": data.get("format", {})}
 
 
+def probe_audio_duration(path: Path) -> float:
+    """Return an audio file's duration in seconds using ffprobe."""
+    result = run([
+        "ffprobe", "-v", "error",
+        "-show_entries", "format=duration",
+        "-of", "default=noprint_wrappers=1:nokey=1",
+        str(path),
+    ], timeout=60)
+    try:
+        duration = float(result.stdout.strip())
+    except (TypeError, ValueError) as exc:
+        raise MediaError(f"Could not read generated speech duration for {path.name}.") from exc
+    if duration <= 0:
+        raise MediaError(f"Generated speech file {path.name} has no usable audio.")
+    return duration
+
+
+def fit_speech_to_slot(
+    speech_path: Path,
+    slot_seconds: float,
+    *,
+    max_speed: float = 1.2,
+) -> tuple[Path, float, bool]:
+    """
+    Time-fit a generated line to its source speech window without hard truncation.
+
+    Returns (output_path, tempo_factor, still_overflows). FFmpeg's atempo filter
+    changes speaking tempo without a crude cut. If the line would need more than
+    max_speed, it remains complete and the caller can surface an overlap warning.
+    """
+    if slot_seconds <= 0:
+        raise MediaError("A speech segment must have a positive time window.")
+
+    original_duration = probe_audio_duration(speech_path)
+    if original_duration <= slot_seconds + 0.05:
+        return speech_path, 1.0, False
+
+    safe_max_speed = min(max(float(max_speed), 1.0), 1.5)
+    tempo_factor = min(original_duration / slot_seconds, safe_max_speed)
+    if tempo_factor <= 1.01:
+        return speech_path, 1.0, original_duration > slot_seconds + 0.08
+
+    fitted_path = speech_path.with_name(f"{speech_path.stem}.timed.wav")
+    run([
+        "ffmpeg", "-y", "-i", str(speech_path),
+        "-filter:a", f"atempo={tempo_factor:.5f}",
+        "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le",
+        str(fitted_path),
+    ], timeout=600)
+    fitted_duration = probe_audio_duration(fitted_path)
+    still_overflows = fitted_duration > slot_seconds + 0.08
+    return fitted_path, tempo_factor, still_overflows
+
+
 def extract_audio(video_path: Path, audio_path: Path) -> None:
     audio_path.parent.mkdir(parents=True, exist_ok=True)
     run([
@@ -64,18 +118,23 @@ def mux_dubbed_video(
     speech_paths: list[tuple[Path, float]],
     output_path: Path,
     duration: float,
+    *,
+    background_volume: float = 1.0,
 ) -> None:
     if not speech_paths:
         raise MediaError("There are no generated Turkish speech clips to render.")
+    if duration <= 0:
+        raise MediaError("The output video duration must be positive.")
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     command = ["ffmpeg", "-y", "-i", str(video_path), "-i", str(background_path)]
     for speech_path, _ in speech_paths:
         command.extend(["-i", str(speech_path)])
 
-    filters = ["[1:a]volume=1.0[bed]"]
+    bed_volume = min(max(float(background_volume), 0.0), 1.5)
+    filters = [f"[1:a]volume={bed_volume:.3f}[bed]"]
     mix_inputs = ["[bed]"]
-    for index, (speech_path, start_seconds) in enumerate(speech_paths):
+    for index, (_, start_seconds) in enumerate(speech_paths):
         input_index = index + 2
         delay_ms = max(0, int(start_seconds * 1000))
         label = f"voice{index}"
@@ -84,8 +143,8 @@ def mux_dubbed_video(
 
     filters.append(
         "".join(mix_inputs)
-        + f"amix=inputs={len(mix_inputs)}:duration=first:dropout_transition=2:normalize=0,"
-        + f"atrim=0:{duration:.3f},asetpts=PTS-STARTPTS[outa]"
+        + f"amix=inputs={len(mix_inputs)}:duration=longest:dropout_transition=0:normalize=0,"
+        + f"alimiter=limit=0.95,atrim=0:{duration:.3f},asetpts=PTS-STARTPTS[outa]"
     )
     filter_script = output_path.with_suffix(".filter.txt")
     filter_script.write_text(";".join(filters), encoding="utf-8")

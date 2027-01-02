@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
@@ -8,7 +9,7 @@ from sqlmodel import Session, select
 
 from .config import settings
 from .db import Project, Segment, engine
-from .media import extract_audio, mux_dubbed_video, probe_media, run
+from .media import extract_audio, fit_speech_to_slot, mux_dubbed_video, probe_media, run
 
 logger = logging.getLogger("zuno.tasks")
 
@@ -17,6 +18,12 @@ def _project_dir(project_id: str) -> Path:
     path = settings.data_dir / "work" / project_id
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def _safe_speaker_key(speaker_id: str) -> str:
+    """Make model-provided speaker labels safe for use as filesystem names."""
+    safe = re.sub(r"[^A-Za-z0-9_-]+", "_", speaker_id).strip("._-")
+    return safe[:64] or "speaker"
 
 
 def _set_project(project_id: str, **values: object) -> None:
@@ -208,7 +215,8 @@ def _build_voice_reference(
 ) -> Path:
     ref_dir = _project_dir(project_id) / "voice_refs"
     ref_dir.mkdir(parents=True, exist_ok=True)
-    parts_dir = ref_dir / speaker_id.replace("/", "_")
+    safe_speaker = _safe_speaker_key(speaker_id)
+    parts_dir = ref_dir / safe_speaker
     parts_dir.mkdir(parents=True, exist_ok=True)
     selected = sorted(speaker_segments, key=lambda row: row.end - row.start, reverse=True)
     parts: list[Path] = []
@@ -240,7 +248,7 @@ def _build_voice_reference(
         "".join(f"file '{part.name}'\n" for part in parts),
         encoding="utf-8",
     )
-    reference = ref_dir / f"{speaker_id.replace('/', '_')}.wav"
+    reference = ref_dir / f"{safe_speaker}.wav"
     run([
         "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(list_file),
         "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", str(reference),
@@ -248,7 +256,12 @@ def _build_voice_reference(
     return reference
 
 
-def _make_background(audio_path: Path, project_id: str) -> tuple[Path, str]:
+def _make_background(audio_path: Path, project_id: str) -> tuple[Path, str, float]:
+    """Return the background stem, a user-facing note, and its mix level.
+
+    A Demucs instrumental stem can stay at full level. If source dialogue is
+    still present, lower the source mix so it does not overpower the Turkish dub.
+    """
     if settings.enable_demucs and shutil.which("python"):
         try:
             output_dir = _project_dir(project_id) / "stems"
@@ -261,12 +274,24 @@ def _make_background(audio_path: Path, project_id: str) -> tuple[Path, str]:
             ], timeout=14400)
             candidate = output_dir / "htdemucs" / audio_path.stem / "no_vocals.wav"
             if candidate.exists():
-                return candidate, "Background audio separated with Demucs."
-            return audio_path, "Demucs did not produce an instrumental stem; original audio retained."
+                return candidate, "Background music and effects were separated with Demucs.", 0.95
+            return (
+                audio_path,
+                "Demucs did not produce an instrumental stem; the original mix was lowered, so some source dialogue may remain faintly audible.",
+                0.18,
+            )
         except Exception as exc:
             logger.warning("Demucs separation unavailable: %s", exc)
-            return audio_path, "Demucs separation failed; original audio retained, so original dialogue may remain audible."
-    return audio_path, "Demucs is disabled; original audio retained, so original dialogue may remain audible."
+            return (
+                audio_path,
+                "Demucs separation failed; the original mix was lowered, so some source dialogue may remain faintly audible.",
+                0.18,
+            )
+    return (
+        audio_path,
+        "Demucs is disabled; the original mix was lowered, so some source dialogue may remain faintly audible.",
+        0.18,
+    )
 
 
 def dub_project(project_id: str) -> None:
@@ -319,6 +344,8 @@ def dub_project(project_id: str) -> None:
         synthesizer = TTS(settings.xtts_model_name).to(tts_device)
         generated: list[tuple[Path, float]] = []
         count = len(ready_segments)
+        compressed_lines = 0
+        overflow_lines = 0
 
         for index, segment in enumerate(ready_segments):
             speaker_id = segment.speaker_id or "speaker_1"
@@ -330,16 +357,28 @@ def dub_project(project_id: str) -> None:
                 speaker_wav=str(references[speaker_id]),
                 language=project.target_language,
             )
-            generated.append((target, segment.start))
+
+            slot_seconds = max(0.25, float(segment.end) - float(segment.start))
+            timed_path, tempo_factor, overflows = fit_speech_to_slot(
+                target,
+                slot_seconds,
+                max_speed=settings.max_tts_speed,
+            )
+            generated.append((timed_path, segment.start))
+            if tempo_factor > 1.01:
+                compressed_lines += 1
+            if overflows:
+                overflow_lines += 1
+
             progress = 25 + int(((index + 1) / count) * 55)
             _set_project(
                 project_id,
-                stage=f"Generating Turkish dialogue ({index + 1}/{count})",
+                stage=f"Generating and timing Turkish dialogue ({index + 1}/{count})",
                 progress=progress,
             )
 
         del synthesizer
-        background_path, background_note = _make_background(audio_path, project_id)
+        background_path, background_note, background_volume = _make_background(audio_path, project_id)
         _set_project(project_id, stage="Mixing and exporting MP4", progress=88)
         duration = project.duration_seconds
         if not duration:
@@ -351,11 +390,18 @@ def dub_project(project_id: str) -> None:
             generated,
             output_path,
             float(duration),
+            background_volume=background_volume,
         )
+
+        notes = [background_note]
+        if compressed_lines:
+            notes.append(f"Timeline fitting adjusted the tempo of {compressed_lines} Turkish lines (maximum configured factor: {settings.max_tts_speed:.2f}x).")
+        if overflow_lines:
+            notes.append(f"{overflow_lines} line(s) still extend beyond the original speaking window; review their transcript timing or translation length.")
         _set_project(
             project_id,
             status="completed",
-            stage=background_note,
+            stage=" ".join(notes),
             progress=100,
             output_path=str(output_path),
         )

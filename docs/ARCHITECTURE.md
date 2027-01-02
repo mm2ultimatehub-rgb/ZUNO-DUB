@@ -7,7 +7,7 @@
 - Queue: Redis + RQ keeps long-running AI work out of HTTP request handlers.
 - Worker: Python performs media processing and model inference.
 - Persistence: SQLite stores project metadata and transcript segments; a shared data volume stores media files.
-- Media: FFmpeg/ffprobe validates files, extracts audio, and muxes the completed MP4.
+- Media: FFmpeg/ffprobe validates files, extracts audio, fits generated dialogue to timeline windows, and muxes the completed MP4.
 
 ## Analysis job
 
@@ -16,15 +16,16 @@
 3. Run WhisperX ASR and align speech segments where a supported aligner exists.
 4. Optionally run pyannote diarization through WhisperX.
 5. Translate each segment with the local OPUS-MT English-to-Turkish model.
-6. Persist original text, translated text, speaker ID, and start/end times.
+6. Persist original text, translated text, speaker ID, confidence, and start/end times.
 
 ## Dubbing job
 
 1. Group transcript segments by speaker ID.
 2. Extract up to about 14 seconds of source speech per speaker for a voice reference; require at least six seconds.
 3. Load XTTS-v2 once and generate Turkish audio for each reviewed translation.
-4. Attempt Demucs two-stem separation; use the instrumental/no-vocals stem as the audio bed when available.
-5. Delay each generated line to its original start time, mix the lines, and mux audio with the original video stream.
+4. Compare every generated line with its source segment window. Lines that are slightly long are tempo-fitted without hard truncation; lines that still exceed the configured limit are reported rather than silently cut.
+5. Attempt Demucs two-stem separation. Use its instrumental/no-vocals stem when available; otherwise lower the original audio bed so source dialogue is less dominant.
+6. Mix the generated lines at their original start times, apply a final limiter, and mux audio with the original video stream.
 
 ## Persistence and recovery
 
