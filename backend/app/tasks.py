@@ -50,6 +50,28 @@ def _synthesize_chatterbox(text: str, reference_audio: Path, target_path: Path) 
     target_path.write_bytes(audio_bytes)
 
 
+def _synthesize_voxcpm2(synthesizer, text: str, reference_audio: Path, target_path: Path) -> None:
+    """Generate one Turkish line with the Apache-2.0 VoxCPM2 reference-voice model."""
+    try:
+        import soundfile as sf
+    except ImportError as exc:
+        raise RuntimeError(
+            "VoxCPM2 audio dependencies are missing. Install backend/requirements-voxcpm.txt."
+        ) from exc
+
+    waveform = synthesizer.generate(
+        text=text,
+        reference_wav_path=str(reference_audio),
+        cfg_value=min(max(settings.voxcpm_cfg_value, 0.1), 5.0),
+        inference_timesteps=min(max(settings.voxcpm_inference_timesteps, 1), 30),
+    )
+    sample_rate = int(getattr(synthesizer.tts_model, "sample_rate", 48000))
+    if sample_rate <= 0:
+        raise RuntimeError("VoxCPM2 returned an invalid sample rate.")
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(str(target_path), waveform, sample_rate, subtype="PCM_16")
+
+
 def _project_dir(project_id: str) -> Path:
     path = settings.data_dir / "work" / project_id
     path.mkdir(parents=True, exist_ok=True)
@@ -343,11 +365,12 @@ def dub_project(project_id: str) -> None:
             raise RuntimeError("There are no Turkish translations to render.")
 
         provider = settings.tts_provider.strip().lower()
-        if provider not in {"xtts", "chatterbox"}:
-            raise RuntimeError("TTS_PROVIDER must be either 'xtts' or 'chatterbox'.")
+        if provider not in {"xtts", "chatterbox", "voxcpm2"}:
+            raise RuntimeError("TTS_PROVIDER must be 'xtts', 'chatterbox', or 'voxcpm2'.")
 
         torch = None
         synthesizer = None
+        VoxCPM = None
         if provider == "xtts":
             if not settings.coqui_tos_agreed:
                 raise RuntimeError(
@@ -364,6 +387,19 @@ def dub_project(project_id: str) -> None:
                     "and review the Coqui Public Model License before using the model."
                 ) from exc
             torch = torch_module
+        elif provider == "voxcpm2":
+            if project.target_language.lower() != "tr":
+                raise RuntimeError("The VoxCPM2 provider in this release is configured for Turkish output.")
+            try:
+                import torch as torch_module
+                from voxcpm import VoxCPM as VoxCPMModel
+            except ImportError as exc:
+                raise RuntimeError(
+                    "VoxCPM2 dependencies are missing. Install backend/requirements-voxcpm.txt "
+                    "after installing the matching PyTorch build."
+                ) from exc
+            torch = torch_module
+            VoxCPM = VoxCPMModel
         elif project.target_language.lower() != "tr":
             raise RuntimeError("The optional Chatterbox provider is currently configured for Turkish output.")
 
@@ -388,6 +424,21 @@ def dub_project(project_id: str) -> None:
         if provider == "xtts":
             tts_device = "cuda" if torch.cuda.is_available() else "cpu"
             synthesizer = TTS(settings.xtts_model_name).to(tts_device)
+        elif provider == "voxcpm2":
+            tts_device = "cuda" if torch.cuda.is_available() else "cpu"
+            try:
+                synthesizer = VoxCPM.from_pretrained(
+                    settings.voxcpm_model_name,
+                    load_denoiser=False,
+                    optimize=False,
+                    device=tts_device,
+                )
+            except Exception as exc:
+                raise RuntimeError(
+                    f"Could not load VoxCPM2 on {tts_device}. Check model download, available memory, "
+                    "and the matching PyTorch installation. CPU mode is supported but can be very slow. "
+                    f"Original error: {exc}"
+                ) from exc
         else:
             try:
                 health_request = urllib.request.Request(settings.chatterbox_url.rstrip("/") + "/health")
@@ -415,6 +466,8 @@ def dub_project(project_id: str) -> None:
                     speaker_wav=str(references[speaker_id]),
                     language=project.target_language,
                 )
+            elif provider == "voxcpm2":
+                _synthesize_voxcpm2(synthesizer, segment.translated_text, references[speaker_id], target)
             else:
                 _synthesize_chatterbox(segment.translated_text, references[speaker_id], target)
 
